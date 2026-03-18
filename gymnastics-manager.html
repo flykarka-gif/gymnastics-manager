@@ -1,0 +1,1430 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>חוג התעמלות — מערכת ניהול</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef } = React;
+
+const COLORS = {
+  bg: "#0f0f14",
+  surface: "#16161f",
+  card: "#1c1c28",
+  border: "#2a2a3d",
+  accent: "#c084fc",
+  accentSoft: "#a855f7",
+  accentGlow: "rgba(192,132,252,0.15)",
+  gold: "#fbbf24",
+  goldSoft: "rgba(251,191,36,0.12)",
+  green: "#34d399",
+  greenSoft: "rgba(52,211,153,0.12)",
+  red: "#f87171",
+  redSoft: "rgba(248,113,113,0.12)",
+  blue: "#60a5fa",
+  blueSoft: "rgba(96,165,250,0.12)",
+  text: "#e2e8f0",
+  textMuted: "#64748b",
+  textSoft: "#94a3b8",
+};
+
+const STYLE = `
+  @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap');
+  
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body {
+    font-family: 'Heebo', sans-serif;
+    background: ${COLORS.bg};
+    color: ${COLORS.text};
+    direction: rtl;
+    min-height: 100vh;
+  }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: ${COLORS.surface}; }
+  ::-webkit-scrollbar-thumb { background: ${COLORS.border}; border-radius: 3px; }
+
+  .app-layout {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  .sidebar {
+    width: 220px;
+    background: ${COLORS.surface};
+    border-left: 1px solid ${COLORS.border};
+    display: flex;
+    flex-direction: column;
+    padding: 24px 0;
+    position: fixed;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 100;
+  }
+
+  .sidebar-logo {
+    padding: 0 20px 28px;
+    border-bottom: 1px solid ${COLORS.border};
+    margin-bottom: 16px;
+  }
+
+  .logo-icon {
+    font-size: 28px;
+    margin-bottom: 6px;
+  }
+
+  .logo-text {
+    font-size: 16px;
+    font-weight: 700;
+    color: ${COLORS.accent};
+    line-height: 1.2;
+  }
+
+  .logo-sub {
+    font-size: 11px;
+    color: ${COLORS.textMuted};
+    margin-top: 2px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 14px;
+    color: ${COLORS.textSoft};
+    border-right: 3px solid transparent;
+    margin: 1px 0;
+  }
+
+  .nav-item:hover {
+    background: ${COLORS.accentGlow};
+    color: ${COLORS.text};
+  }
+
+  .nav-item.active {
+    background: ${COLORS.accentGlow};
+    color: ${COLORS.accent};
+    border-right-color: ${COLORS.accent};
+    font-weight: 600;
+  }
+
+  .nav-icon { font-size: 18px; width: 22px; text-align: center; }
+
+  .main-content {
+    margin-right: 220px;
+    flex: 1;
+    padding: 28px;
+    min-height: 100vh;
+  }
+
+  .page-header {
+    margin-bottom: 28px;
+  }
+
+  .page-title {
+    font-size: 26px;
+    font-weight: 800;
+    color: ${COLORS.text};
+    letter-spacing: -0.5px;
+  }
+
+  .page-subtitle {
+    font-size: 14px;
+    color: ${COLORS.textMuted};
+    margin-top: 4px;
+  }
+
+  .card {
+    background: ${COLORS.card};
+    border: 1px solid ${COLORS.border};
+    border-radius: 14px;
+    padding: 22px;
+    margin-bottom: 20px;
+  }
+
+  .card-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    color: ${COLORS.text};
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .stat-card {
+    background: ${COLORS.card};
+    border: 1px solid ${COLORS.border};
+    border-radius: 12px;
+    padding: 18px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; right: 0; bottom: 0;
+    width: 3px;
+  }
+
+  .stat-card.purple::before { background: ${COLORS.accent}; }
+  .stat-card.gold::before { background: ${COLORS.gold}; }
+  .stat-card.green::before { background: ${COLORS.green}; }
+  .stat-card.blue::before { background: ${COLORS.blue}; }
+  .stat-card.red::before { background: ${COLORS.red}; }
+
+  .stat-value {
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .stat-card.purple .stat-value { color: ${COLORS.accent}; }
+  .stat-card.gold .stat-value { color: ${COLORS.gold}; }
+  .stat-card.green .stat-value { color: ${COLORS.green}; }
+  .stat-card.blue .stat-value { color: ${COLORS.blue}; }
+  .stat-card.red .stat-value { color: ${COLORS.red}; }
+
+  .stat-label {
+    font-size: 12px;
+    color: ${COLORS.textMuted};
+    font-weight: 500;
+  }
+
+  .stat-icon {
+    font-size: 22px;
+    margin-bottom: 10px;
+  }
+
+  .btn {
+    padding: 9px 18px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-family: 'Heebo', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-primary {
+    background: ${COLORS.accent};
+    color: white;
+  }
+
+  .btn-primary:hover {
+    background: ${COLORS.accentSoft};
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(192,132,252,0.3);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: ${COLORS.textSoft};
+    border: 1px solid ${COLORS.border};
+  }
+
+  .btn-ghost:hover {
+    background: ${COLORS.accentGlow};
+    color: ${COLORS.text};
+    border-color: ${COLORS.accent};
+  }
+
+  .btn-danger {
+    background: ${COLORS.redSoft};
+    color: ${COLORS.red};
+    border: 1px solid rgba(248,113,113,0.3);
+  }
+
+  .btn-success {
+    background: ${COLORS.greenSoft};
+    color: ${COLORS.green};
+    border: 1px solid rgba(52,211,153,0.3);
+  }
+
+  .table-wrap { overflow-x: auto; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  th {
+    text-align: right;
+    padding: 10px 14px;
+    background: ${COLORS.surface};
+    color: ${COLORS.textMuted};
+    font-weight: 600;
+    font-size: 12px;
+    border-bottom: 1px solid ${COLORS.border};
+  }
+
+  td {
+    padding: 12px 14px;
+    border-bottom: 1px solid ${COLORS.border};
+    color: ${COLORS.text};
+  }
+
+  tr:hover td { background: ${COLORS.accentGlow}; }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .badge-green { background: ${COLORS.greenSoft}; color: ${COLORS.green}; }
+  .badge-red { background: ${COLORS.redSoft}; color: ${COLORS.red}; }
+  .badge-gold { background: ${COLORS.goldSoft}; color: ${COLORS.gold}; }
+  .badge-blue { background: ${COLORS.blueSoft}; color: ${COLORS.blue}; }
+  .badge-purple { background: ${COLORS.accentGlow}; color: ${COLORS.accent}; }
+
+  input, select, textarea {
+    background: ${COLORS.surface};
+    border: 1px solid ${COLORS.border};
+    border-radius: 8px;
+    color: ${COLORS.text};
+    font-family: 'Heebo', sans-serif;
+    font-size: 14px;
+    padding: 9px 12px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s;
+    direction: rtl;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: ${COLORS.accent};
+    box-shadow: 0 0 0 3px ${COLORS.accentGlow};
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  .form-group label {
+    display: block;
+    font-size: 12px;
+    color: ${COLORS.textMuted};
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
+    padding: 20px;
+  }
+
+  .modal {
+    background: ${COLORS.card};
+    border: 1px solid ${COLORS.border};
+    border-radius: 16px;
+    padding: 28px;
+    width: 100%;
+    max-width: 520px;
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+
+  .modal-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .modal-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 20px;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+
+  /* Bot chat */
+  .bot-container {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 140px);
+  }
+
+  .bot-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .bot-msg {
+    display: flex;
+    gap: 10px;
+    max-width: 85%;
+  }
+
+  .bot-msg.user { align-self: flex-start; flex-direction: row-reverse; }
+  .bot-msg.assistant { align-self: flex-end; }
+
+  .bot-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  .bot-avatar.ai { background: ${COLORS.accentGlow}; border: 1px solid ${COLORS.accent}; }
+  .bot-avatar.me { background: ${COLORS.blueSoft}; border: 1px solid ${COLORS.blue}; }
+
+  .bot-bubble {
+    padding: 12px 16px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .bot-msg.assistant .bot-bubble {
+    background: ${COLORS.surface};
+    border: 1px solid ${COLORS.border};
+    border-bottom-right-radius: 4px;
+  }
+
+  .bot-msg.user .bot-bubble {
+    background: ${COLORS.accentGlow};
+    border: 1px solid rgba(192,132,252,0.3);
+    border-bottom-left-radius: 4px;
+    color: ${COLORS.accent};
+  }
+
+  .bot-input-area {
+    display: flex;
+    gap: 10px;
+    padding-top: 16px;
+    border-top: 1px solid ${COLORS.border};
+  }
+
+  .bot-input-area input { flex: 1; }
+
+  /* Calendar */
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+  }
+
+  .cal-day-header {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: ${COLORS.textMuted};
+    padding: 8px 0;
+  }
+
+  .cal-day {
+    aspect-ratio: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.15s;
+    position: relative;
+    padding: 4px;
+  }
+
+  .cal-day:hover { background: ${COLORS.accentGlow}; }
+  .cal-day.today { background: ${COLORS.accentGlow}; border: 1px solid ${COLORS.accent}; color: ${COLORS.accent}; font-weight: 700; }
+  .cal-day.has-event::after { content: '•'; position: absolute; bottom: 3px; font-size: 10px; color: ${COLORS.gold}; }
+  .cal-day.other-month { color: ${COLORS.textMuted}; }
+
+  .presence-grid {
+    display: grid;
+    grid-template-columns: 1fr repeat(auto-fill, 40px);
+    gap: 4px;
+    align-items: center;
+  }
+
+  .presence-check {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    border: 2px solid ${COLORS.border};
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    transition: all 0.15s;
+    margin: auto;
+  }
+
+  .presence-check.present { background: ${COLORS.greenSoft}; border-color: ${COLORS.green}; color: ${COLORS.green}; }
+  .presence-check.absent { background: ${COLORS.redSoft}; border-color: ${COLORS.red}; color: ${COLORS.red}; }
+
+  .tab-bar {
+    display: flex;
+    gap: 4px;
+    background: ${COLORS.surface};
+    padding: 4px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    width: fit-content;
+  }
+
+  .tab {
+    padding: 7px 16px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    color: ${COLORS.textMuted};
+    transition: all 0.2s;
+  }
+
+  .tab.active {
+    background: ${COLORS.card};
+    color: ${COLORS.accent};
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+
+  .typing { display: flex; gap: 4px; align-items: center; padding: 8px 0; }
+  .typing span {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: ${COLORS.accent};
+    animation: bounce 1s infinite;
+  }
+  .typing span:nth-child(2) { animation-delay: 0.15s; }
+  .typing span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+`;
+
+// ── DATA ─────────────────────────────────────────────────────────────────────
+
+const initStudents = [
+  { id: 1, name: "נועה כהן", age: 7, group: "מתחילות", parent: "מיכל כהן", phone: "050-1111111", paid: true, notes: "גמישה מאוד, צריכה לעבוד על כוח" },
+  { id: 2, name: "שירה לוי", age: 8, group: "מתחילות", parent: "דנה לוי", phone: "050-2222222", paid: false, notes: "נהנית מאוד, מתקדמת מהר" },
+  { id: 3, name: "מיה אברהם", age: 9, group: "מתקדמות", parent: "רחל אברהם", phone: "050-3333333", paid: true, notes: "חזקה, עובדת על סלטות" },
+  { id: 4, name: "תמר גולן", age: 8, group: "מתקדמות", parent: "יעל גולן", phone: "050-4444444", paid: true, notes: "בעיות עם גשר, מצוינת בגלגול" },
+  { id: 5, name: "רוני שמיר", age: 6, group: "מתחילות", parent: "לימור שמיר", phone: "050-5555555", paid: false, notes: "חדשה, מתאקלמת" },
+];
+
+const initLessons = [
+  { id: 1, date: "2025-01-14", group: "מתחילות", topic: "גלגול קדימה + עמידת ידיים", notes: "עבדנו על יישור הגוף", plan: "" },
+  { id: 2, date: "2025-01-15", group: "מתקדמות", topic: "סלטה קדימה + גשר", notes: "מיה הצליחה סלטה ראשונה!", plan: "" },
+];
+
+const initExpenses = [
+  { id: 1, date: "2025-01-01", category: "ציוד", desc: "מזרון אוויר", amount: 1800, receipt: true },
+  { id: 2, date: "2025-01-05", category: "שכירות", desc: "שכר אולם ינואר", amount: 2200, receipt: true },
+  { id: 3, date: "2025-01-10", category: "שיווק", desc: "עיצוב פלייר", amount: 250, receipt: false },
+];
+
+const initEquipment = [
+  { id: 1, name: "מזרון אוויר", qty: 1, condition: "חדש", notes: "" },
+  { id: 2, name: "קורת שיווי משקל", qty: 2, condition: "טוב", notes: "" },
+  { id: 3, name: "מזרונים ירוקים", qty: 8, condition: "טוב", notes: "2 צריכים תיקון" },
+  { id: 4, name: "מסביבה", qty: 1, condition: "טוב", notes: "" },
+];
+
+const initPayments = [
+  { id: 1, studentId: 1, month: "ינואר 2025", amount: 350, paid: true, date: "2025-01-03" },
+  { id: 2, studentId: 2, month: "ינואר 2025", amount: 350, paid: false, date: null },
+  { id: 3, studentId: 3, month: "ינואר 2025", amount: 400, paid: true, date: "2025-01-05" },
+  { id: 4, studentId: 4, month: "ינואר 2025", amount: 400, paid: true, date: "2025-01-07" },
+  { id: 5, studentId: 5, month: "ינואר 2025", amount: 350, paid: false, date: null },
+];
+
+// ── BOT ──────────────────────────────────────────────────────────────────────
+
+function BotPage({ students, lessons }) {
+  const [messages, setMessages] = useState([
+    { role: "assistant", text: "שלום! אני הסוכן שלך להתעמלות קרקע 🤸‍♀️\n\nאני יכולה לעזור לך:\n• לנתח את ההתקדמות של כל תלמידה\n• להכין מערכי שיעור מותאמים\n• לתת המלצות לפי רמה וגיל\n• להציע תרגילים ושגרות\n\nמה תרצי לעשות היום?" }
+  ]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const bottomRef = useRef(null);
+
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+
+  const send = async () => {
+    if (!input.trim() || loading) return;
+    const userMsg = input.trim();
+    setInput("");
+    setMessages(m => [...m, { role: "user", text: userMsg }]);
+    setLoading(true);
+
+    const context = `אתה סוכן מקצועי להתעמלות קרקע לילדות. אתה עוזר למדריכה לנהל חוג התעמלות.
+    
+פרטי החוג:
+- תלמידות: ${students.map(s => `${s.name} (גיל ${s.age}, קבוצה: ${s.group}, הערות: ${s.notes})`).join("; ")}
+- שיעורים אחרונים: ${lessons.map(l => `${l.date}: ${l.group} - ${l.topic}`).join("; ")}
+
+אתה מומחה בתרגילי קרקע, גמישות, כוח, וסלטות לילדות גיל 5-12. 
+ענה בעברית בלבד. היה ספציפי, מקצועי, ומעשי.
+כשמכינים מערך שיעור, כלול: חימום, גוף השיעור (2-3 אלמנטים), ותרגיל מגניב לסיום.`;
+
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-20250514",
+          max_tokens: 1000,
+          system: context,
+          messages: [...messages.filter(m => m.role !== "system"), { role: "user", content: userMsg }]
+            .map(m => ({ role: m.role, content: m.text }))
+        })
+      });
+      const data = await res.json();
+      const reply = data.content?.map(c => c.text).join("") || "מצטערת, משהו לא עבד. נסי שוב.";
+      setMessages(m => [...m, { role: "assistant", text: reply }]);
+    } catch {
+      setMessages(m => [...m, { role: "assistant", text: "שגיאת חיבור. בדקי את החיבור לאינטרנט." }]);
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-title">🤖 סוכן התעמלות AI</div>
+        <div className="page-subtitle">ניתוח תלמידות, מערכי שיעור, והמלצות מקצועיות</div>
+      </div>
+      <div className="card bot-container">
+        <div className="bot-messages">
+          {messages.map((m, i) => (
+            <div key={i} className={`bot-msg ${m.role === "user" ? "user" : "assistant"}`}>
+              <div className={`bot-avatar ${m.role === "user" ? "me" : "ai"}`}>
+                {m.role === "user" ? "👤" : "🤸"}
+              </div>
+              <div className="bot-bubble" style={{ whiteSpace: "pre-wrap" }}>{m.text}</div>
+            </div>
+          ))}
+          {loading && (
+            <div className="bot-msg assistant">
+              <div className="bot-avatar ai">🤸</div>
+              <div className="bot-bubble">
+                <div className="typing"><span/><span/><span/></div>
+              </div>
+            </div>
+          )}
+          <div ref={bottomRef} />
+        </div>
+        <div className="bot-input-area">
+          <input
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && send()}
+            placeholder="שאלי אותי כל דבר על שיעור, תלמידה, או תרגיל..."
+          />
+          <button className="btn btn-primary" onClick={send} disabled={loading}>
+            {loading ? "..." : "שלח ➤"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── STUDENTS ─────────────────────────────────────────────────────────────────
+
+function StudentsPage({ students, setStudents }) {
+  const [showModal, setShowModal] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({ name: "", age: "", group: "מתחילות", parent: "", phone: "", paid: false, notes: "" });
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("הכל");
+
+  const open = (s = null) => {
+    setEditing(s);
+    setForm(s ? { ...s } : { name: "", age: "", group: "מתחילות", parent: "", phone: "", paid: false, notes: "" });
+    setShowModal(true);
+  };
+
+  const save = () => {
+    if (!form.name.trim()) return;
+    if (editing) {
+      setStudents(prev => prev.map(s => s.id === editing.id ? { ...form, id: editing.id } : s));
+    } else {
+      setStudents(prev => [...prev, { ...form, id: Date.now(), age: Number(form.age) }]);
+    }
+    setShowModal(false);
+  };
+
+  const del = (id) => { if (confirm("למחוק תלמידה זו?")) setStudents(prev => prev.filter(s => s.id !== id)); };
+
+  const filtered = students.filter(s => {
+    const matchSearch = s.name.includes(search) || s.parent?.includes(search);
+    const matchFilter = filter === "הכל" || s.group === filter;
+    return matchSearch && matchFilter;
+  });
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-title">👧 תלמידות</div>
+        <div className="page-subtitle">{students.length} תלמידות רשומות</div>
+      </div>
+      <div className="stats-grid">
+        <div className="stat-card purple">
+          <div className="stat-icon">👧</div>
+          <div className="stat-value">{students.length}</div>
+          <div className="stat-label">סה"כ תלמידות</div>
+        </div>
+        <div className="stat-card gold">
+          <div className="stat-icon">⭐</div>
+          <div className="stat-value">{students.filter(s => s.group === "מתקדמות").length}</div>
+          <div className="stat-label">מתקדמות</div>
+        </div>
+        <div className="stat-card blue">
+          <div className="stat-icon">🌱</div>
+          <div className="stat-value">{students.filter(s => s.group === "מתחילות").length}</div>
+          <div className="stat-label">מתחילות</div>
+        </div>
+        <div className="stat-card green">
+          <div className="stat-icon">✅</div>
+          <div className="stat-value">{students.filter(s => s.paid).length}</div>
+          <div className="stat-label">שילמו החודש</div>
+        </div>
+        <div className="stat-card red">
+          <div className="stat-icon">⏳</div>
+          <div className="stat-value">{students.filter(s => !s.paid).length}</div>
+          <div className="stat-label">ממתינות לתשלום</div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="section-header">
+          <div style={{ display: "flex", gap: 10 }}>
+            <input style={{ width: 200 }} value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍 חיפוש..." />
+            <select style={{ width: 140 }} value={filter} onChange={e => setFilter(e.target.value)}>
+              <option>הכל</option>
+              <option>מתחילות</option>
+              <option>מתקדמות</option>
+            </select>
+          </div>
+          <button className="btn btn-primary" onClick={() => open()}>+ הוסף תלמידה</button>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>שם</th>
+                <th>גיל</th>
+                <th>קבוצה</th>
+                <th>הורה</th>
+                <th>טלפון</th>
+                <th>תשלום</th>
+                <th>הערות</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map(s => (
+                <tr key={s.id}>
+                  <td style={{ fontWeight: 600 }}>{s.name}</td>
+                  <td>{s.age}</td>
+                  <td><span className={`badge ${s.group === "מתקדמות" ? "badge-gold" : "badge-blue"}`}>{s.group}</span></td>
+                  <td>{s.parent}</td>
+                  <td style={{ direction: "ltr" }}>{s.phone}</td>
+                  <td><span className={`badge ${s.paid ? "badge-green" : "badge-red"}`}>{s.paid ? "שולם" : "בחוב"}</span></td>
+                  <td style={{ fontSize: 12, color: COLORS.textMuted, maxWidth: 180 }}>{s.notes}</td>
+                  <td>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button className="btn btn-ghost" style={{ padding: "5px 10px" }} onClick={() => open(s)}>✏️</button>
+                      <button className="btn btn-danger" style={{ padding: "5px 10px" }} onClick={() => del(s.id)}>🗑</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {showModal && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowModal(false)}>
+          <div className="modal">
+            <div className="modal-title">{editing ? "✏️ עריכת תלמידה" : "➕ תלמידה חדשה"}</div>
+            <div className="form-row">
+              <div className="form-group"><label>שם מלא</label><input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
+              <div className="form-group"><label>גיל</label><input type="number" value={form.age} onChange={e => setForm(f => ({ ...f, age: e.target.value }))} /></div>
+            </div>
+            <div className="form-row">
+              <div className="form-group"><label>קבוצה</label>
+                <select value={form.group} onChange={e => setForm(f => ({ ...f, group: e.target.value }))}>
+                  <option>מתחילות</option>
+                  <option>מתקדמות</option>
+                </select>
+              </div>
+              <div className="form-group"><label>שם הורה</label><input value={form.parent} onChange={e => setForm(f => ({ ...f, parent: e.target.value }))} /></div>
+            </div>
+            <div className="form-row">
+              <div className="form-group"><label>טלפון</label><input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} /></div>
+              <div className="form-group"><label>תשלום</label>
+                <select value={form.paid ? "שולם" : "בחוב"} onChange={e => setForm(f => ({ ...f, paid: e.target.value === "שולם" }))}>
+                  <option>שולם</option>
+                  <option>בחוב</option>
+                </select>
+              </div>
+            </div>
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label>הערות</label>
+              <textarea rows={3} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
+            </div>
+            <div className="modal-actions">
+              <button className="btn btn-ghost" onClick={() => setShowModal(false)}>ביטול</button>
+              <button className="btn btn-primary" onClick={save}>שמור</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── PRESENCE ─────────────────────────────────────────────────────────────────
+
+function PresencePage({ students }) {
+  const today = new Date().toISOString().split("T")[0];
+  const [date, setDate] = useState(today);
+  const [group, setGroup] = useState("מתחילות");
+  const [presence, setPresence] = useState({});
+
+  const groupStudents = students.filter(s => s.group === group);
+  const key = `${date}_${group}`;
+
+  const toggle = (id) => {
+    setPresence(prev => {
+      const cur = prev[key] || {};
+      return { ...prev, [key]: { ...cur, [id]: cur[id] === "present" ? "absent" : cur[id] === "absent" ? undefined : "present" } };
+    });
+  };
+
+  const cur = presence[key] || {};
+  const presentCount = Object.values(cur).filter(v => v === "present").length;
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-title">✅ נוכחות</div>
+        <div className="page-subtitle">סמני נוכחות לשיעור</div>
+      </div>
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
+          <div className="form-group" style={{ flex: 1, minWidth: 160 }}><label>תאריך</label><input type="date" value={date} onChange={e => setDate(e.target.value)} /></div>
+          <div className="form-group" style={{ flex: 1, minWidth: 160 }}><label>קבוצה</label>
+            <select value={group} onChange={e => setGroup(e.target.value)}>
+              <option>מתחילות</option>
+              <option>מתקדמות</option>
+            </select>
+          </div>
+          <div style={{ display: "flex", gap: 16, marginTop: 8 }}>
+            <span className="badge badge-green">✅ {presentCount} נוכחות</span>
+            <span className="badge badge-red">❌ {Object.values(cur).filter(v => v === "absent").length} נעדרות</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-title">📋 רשימת תלמידות — {group}</div>
+        {groupStudents.length === 0 && <div style={{ color: COLORS.textMuted, fontSize: 14 }}>אין תלמידות בקבוצה זו</div>}
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {groupStudents.map(s => (
+            <div key={s.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", background: COLORS.surface, borderRadius: 10, border: `1px solid ${COLORS.border}` }}>
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 15 }}>{s.name}</div>
+                <div style={{ fontSize: 12, color: COLORS.textMuted }}>גיל {s.age}</div>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  className={`presence-check ${cur[s.id] === "present" ? "present" : ""}`}
+                  onClick={() => setPresence(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [s.id]: "present" } }))}
+                  title="נוכחת"
+                >✓</button>
+                <button
+                  className={`presence-check ${cur[s.id] === "absent" ? "absent" : ""}`}
+                  onClick={() => setPresence(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [s.id]: "absent" } }))}
+                  title="נעדרת"
+                >✗</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── LESSONS ──────────────────────────────────────────────────────────────────
+
+function LessonsPage({ lessons, setLessons, students }) {
+  const [showModal, setShowModal] = useState(false);
+  const [form, setForm] = useState({ date: "", group: "מתחילות", topic: "", notes: "", plan: "" });
+  const [editing, setEditing] = useState(null);
+
+  const open = (l = null) => {
+    setEditing(l);
+    setForm(l ? { ...l } : { date: new Date().toISOString().split("T")[0], group: "מתחילות", topic: "", notes: "", plan: "" });
+    setShowModal(true);
+  };
+
+  const save = () => {
+    if (!form.topic.trim()) return;
+    if (editing) {
+      setLessons(prev => prev.map(l => l.id === editing.id ? { ...form, id: editing.id } : l));
+    } else {
+      setLessons(prev => [...prev, { ...form, id: Date.now() }]);
+    }
+    setShowModal(false);
+  };
+
+  const sorted = [...lessons].sort((a, b) => b.date.localeCompare(a.date));
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-title">📚 מערכי שיעור</div>
+        <div className="page-subtitle">{lessons.length} שיעורים מתועדים | השתמשי בסוכן AI לקבלת עזרה</div>
+      </div>
+      <div className="card">
+        <div className="section-header">
+          <div className="card-title" style={{ margin: 0 }}>📋 יומן שיעורים</div>
+          <button className="btn btn-primary" onClick={() => open()}>+ שיעור חדש</button>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {sorted.map(l => (
+            <div key={l.id} style={{ padding: 18, background: COLORS.surface, borderRadius: 12, border: `1px solid ${COLORS.border}` }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                <div>
+                  <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 6 }}>
+                    <span style={{ fontWeight: 700, fontSize: 16 }}>{l.topic}</span>
+                    <span className={`badge ${l.group === "מתקדמות" ? "badge-gold" : "badge-blue"}`}>{l.group}</span>
+                  </div>
+                  <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 6 }}>{l.date}</div>
+                  {l.notes && <div style={{ fontSize: 13, color: COLORS.textSoft }}>{l.notes}</div>}
+                  {l.plan && <div style={{ fontSize: 13, color: COLORS.accent, marginTop: 8, padding: "8px 12px", background: COLORS.accentGlow, borderRadius: 8, whiteSpace: "pre-wrap" }}>{l.plan}</div>}
+                </div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button className="btn btn-ghost" style={{ padding: "5px 10px" }} onClick={() => open(l)}>✏️</button>
+                  <button className="btn btn-danger" style={{ padding: "5px 10px" }} onClick={() => { if (confirm("למחוק שיעור?")) setLessons(prev => prev.filter(x => x.id !== l.id)); }}>🗑</button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {showModal && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowModal(false)}>
+          <div className="modal">
+            <div className="modal-title">{editing ? "✏️ עריכת שיעור" : "📝 שיעור חדש"}</div>
+            <div className="form-row">
+              <div className="form-group"><label>תאריך</label><input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></div>
+              <div className="form-group"><label>קבוצה</label>
+                <select value={form.group} onChange={e => setForm(f => ({ ...f, group: e.target.value }))}>
+                  <option>מתחילות</option>
+                  <option>מתקדמות</option>
+                </select>
+              </div>
+            </div>
+            <div className="form-group" style={{ marginBottom: 14 }}><label>נושא השיעור</label><input value={form.topic} onChange={e => setForm(f => ({ ...f, topic: e.target.value }))} placeholder="למשל: גלגול קדימה + עמידת ידיים" /></div>
+            <div className="form-group" style={{ marginBottom: 14 }}><label>הערות</label><textarea rows={2} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></div>
+            <div className="form-group"><label>מערך שיעור מפורט</label><textarea rows={4} value={form.plan} onChange={e => setForm(f => ({ ...f, plan: e.target.value }))} placeholder="חימום, תרגילים, סיום..." /></div>
+            <div className="modal-actions">
+              <button className="btn btn-ghost" onClick={() => setShowModal(false)}>ביטול</button>
+              <button className="btn btn-primary" onClick={save}>שמור</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── PAYMENTS ─────────────────────────────────────────────────────────────────
+
+function PaymentsPage({ payments, setPayments, students }) {
+  const total = payments.reduce((s, p) => s + p.amount, 0);
+  const paid = payments.filter(p => p.paid).reduce((s, p) => s + p.amount, 0);
+  const pending = total - paid;
+
+  const togglePaid = (id) => {
+    setPayments(prev => prev.map(p => p.id === id ? { ...p, paid: !p.paid, date: !p.paid ? new Date().toISOString().split("T")[0] : null } : p));
+  };
+
+  const getName = (id) => students.find(s => s.id === id)?.name || "לא ידוע";
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-title">💰 תשלומים</div>
+        <div className="page-subtitle">ניהול מנויים וגבייה</div>
+      </div>
+      <div className="stats-grid">
+        <div className="stat-card purple"><div className="stat-icon">💰</div><div className="stat-value">₪{total.toLocaleString()}</div><div className="stat-label">סה"כ חיובים</div></div>
+        <div className="stat-card green"><div className="stat-icon">✅</div><div className="stat-value">₪{paid.toLocaleString()}</div><div className="stat-label">התקבל</div></div>
+        <div className="stat-card red"><div className="stat-icon">⏳</div><div className="stat-value">₪{pending.toLocaleString()}</div><div className="stat-label">בפיגור</div></div>
+        <div className="stat-card gold"><div className="stat-icon">📊</div><div className="stat-value">{Math.round(paid/total*100)}%</div><div className="stat-label">אחוז גבייה</div></div>
+      </div>
+      <div className="card">
+        <div className="card-title">📋 פירוט תשלומים</div>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>תלמידה</th><th>חודש</th><th>סכום</th><th>סטטוס</th><th>תאריך תשלום</th><th>פעולה</th></tr></thead>
+            <tbody>
+              {payments.map(p => (
+                <tr key={p.id}>
+                  <td style={{ fontWeight: 600 }}>{getName(p.studentId)}</td>
+                  <td>{p.month}</td>
+                  <td>₪{p.amount}</td>
+                  <td><span className={`badge ${p.paid ? "badge-green" : "badge-red"}`}>{p.paid ? "שולם" : "בחוב"}</span></td>
+                  <td style={{ color: COLORS.textMuted, fontSize: 13 }}>{p.date || "—"}</td>
+                  <td>
+                    <button
+                      className={`btn ${p.paid ? "btn-ghost" : "btn-success"}`}
+                      style={{ padding: "5px 12px", fontSize: 12 }}
+                      onClick={() => togglePaid(p.id)}
+                    >{p.paid ? "בטל" : "✓ אשר תשלום"}</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── EXPENSES ─────────────────────────────────────────────────────────────────
+
+function ExpensesPage({ expenses, setExpenses }) {
+  const [showModal, setShowModal] = useState(false);
+  const [form, setForm] = useState({ date: "", category: "ציוד", desc: "", amount: "", receipt: false });
+
+  const cats = ["ציוד", "שכירות", "שיווק", "שכר עוזרת", "אחר"];
+  const catColors = { ציוד: "badge-purple", שכירות: "badge-gold", שיווק: "badge-blue", "שכר עוזרת": "badge-green", אחר: "badge-purple" };
+  const total = expenses.reduce((s, e) => s + Number(e.amount), 0);
+  const byCat = cats.map(c => ({ name: c, total: expenses.filter(e => e.category === c).reduce((s, e) => s + Number(e.amount), 0) })).filter(c => c.total > 0);
+
+  const save = () => {
+    if (!form.desc || !form.amount) return;
+    setExpenses(prev => [...prev, { ...form, id: Date.now(), amount: Number(form.amount) }]);
+    setForm({ date: new Date().toISOString().split("T")[0], category: "ציוד", desc: "", amount: "", receipt: false });
+    setShowModal(false);
+  };
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-title">📉 הוצאות</div>
+        <div className="page-subtitle">מעקב הוצאות החוג</div>
+      </div>
+      <div className="stats-grid">
+        <div className="stat-card red"><div className="stat-icon">📉</div><div className="stat-value">₪{total.toLocaleString()}</div><div className="stat-label">סה"כ הוצאות</div></div>
+        {byCat.map(c => (
+          <div key={c.name} className="stat-card blue"><div className="stat-icon">📦</div><div className="stat-value" style={{ fontSize: 22 }}>₪{c.total.toLocaleString()}</div><div className="stat-label">{c.name}</div></div>
+        ))}
+      </div>
+      <div className="card">
+        <div className="section-header">
+          <div className="card-title" style={{ margin: 0 }}>📋 פירוט הוצאות</div>
+          <button className="btn btn-primary" onClick={() => { setForm({ date: new Date().toISOString().split("T")[0], category: "ציוד", desc: "", amount: "", receipt: false }); setShowModal(true); }}>+ הוצאה חדשה</button>
+        </div>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>תאריך</th><th>קטגוריה</th><th>תיאור</th><th>סכום</th><th>קבלה</th><th></th></tr></thead>
+            <tbody>
+              {[...expenses].sort((a,b) => b.date.localeCompare(a.date)).map(e => (
+                <tr key={e.id}>
+                  <td>{e.date}</td>
+                  <td><span className={`badge ${catColors[e.category] || "badge-purple"}`}>{e.category}</span></td>
+                  <td>{e.desc}</td>
+                  <td style={{ fontWeight: 700, color: COLORS.red }}>₪{Number(e.amount).toLocaleString()}</td>
+                  <td>{e.receipt ? "✅" : "❌"}</td>
+                  <td><button className="btn btn-danger" style={{ padding: "5px 10px" }} onClick={() => { if(confirm("למחוק?")) setExpenses(prev => prev.filter(x => x.id !== e.id)); }}>🗑</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {showModal && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowModal(false)}>
+          <div className="modal">
+            <div className="modal-title">➕ הוצאה חדשה</div>
+            <div className="form-row">
+              <div className="form-group"><label>תאריך</label><input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} /></div>
+              <div className="form-group"><label>קטגוריה</label>
+                <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
+                  {cats.map(c => <option key={c}>{c}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="form-row">
+              <div className="form-group"><label>תיאור</label><input value={form.desc} onChange={e => setForm(f => ({ ...f, desc: e.target.value }))} /></div>
+              <div className="form-group"><label>סכום (₪)</label><input type="number" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} /></div>
+            </div>
+            <div className="form-group">
+              <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+                <input type="checkbox" checked={form.receipt} onChange={e => setForm(f => ({ ...f, receipt: e.target.checked }))} style={{ width: "auto" }} />
+                יש קבלה
+              </label>
+            </div>
+            <div className="modal-actions">
+              <button className="btn btn-ghost" onClick={() => setShowModal(false)}>ביטול</button>
+              <button className="btn btn-primary" onClick={save}>שמור</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── EQUIPMENT ────────────────────────────────────────────────────────────────
+
+function EquipmentPage({ equipment, setEquipment }) {
+  const [showModal, setShowModal] = useState(false);
+  const [form, setForm] = useState({ name: "", qty: 1, condition: "טוב", notes: "" });
+
+  const condColor = { "חדש": "badge-green", "טוב": "badge-blue", "בינוני": "badge-gold", "גרוע": "badge-red" };
+
+  const save = () => {
+    if (!form.name) return;
+    setEquipment(prev => [...prev, { ...form, id: Date.now(), qty: Number(form.qty) }]);
+    setForm({ name: "", qty: 1, condition: "טוב", notes: "" });
+    setShowModal(false);
+  };
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-title">🏋️ ציוד</div>
+        <div className="page-subtitle">מלאי ציוד החוג</div>
+      </div>
+      <div className="card">
+        <div className="section-header">
+          <div className="card-title" style={{ margin: 0 }}>📦 מלאי</div>
+          <button className="btn btn-primary" onClick={() => setShowModal(true)}>+ פריט חדש</button>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 14 }}>
+          {equipment.map(e => (
+            <div key={e.id} style={{ padding: 18, background: COLORS.surface, borderRadius: 12, border: `1px solid ${COLORS.border}` }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>{e.name}</div>
+                  <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 8 }}>כמות: <span style={{ color: COLORS.text, fontWeight: 600 }}>{e.qty}</span></div>
+                  <span className={`badge ${condColor[e.condition] || "badge-blue"}`}>{e.condition}</span>
+                  {e.notes && <div style={{ fontSize: 12, color: COLORS.textMuted, marginTop: 8 }}>{e.notes}</div>}
+                </div>
+                <button className="btn btn-danger" style={{ padding: "5px 10px" }} onClick={() => { if(confirm("למחוק?")) setEquipment(prev => prev.filter(x => x.id !== e.id)); }}>🗑</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {showModal && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowModal(false)}>
+          <div className="modal">
+            <div className="modal-title">➕ פריט ציוד חדש</div>
+            <div className="form-group" style={{ marginBottom: 14 }}><label>שם פריט</label><input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} /></div>
+            <div className="form-row">
+              <div className="form-group"><label>כמות</label><input type="number" value={form.qty} onChange={e => setForm(f => ({ ...f, qty: e.target.value }))} /></div>
+              <div className="form-group"><label>מצב</label>
+                <select value={form.condition} onChange={e => setForm(f => ({ ...f, condition: e.target.value }))}>
+                  <option>חדש</option><option>טוב</option><option>בינוני</option><option>גרוע</option>
+                </select>
+              </div>
+            </div>
+            <div className="form-group"><label>הערות</label><input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} /></div>
+            <div className="modal-actions">
+              <button className="btn btn-ghost" onClick={() => setShowModal(false)}>ביטול</button>
+              <button className="btn btn-primary" onClick={save}>שמור</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── CALENDAR ─────────────────────────────────────────────────────────────────
+
+function CalendarPage() {
+  const today = new Date();
+  const [year, setYear] = useState(today.getFullYear());
+  const [month, setMonth] = useState(today.getMonth());
+  const [events, setEvents] = useState([
+    { date: `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`, text: "שיעור מתחילות", group: "מתחילות" },
+  ]);
+  const [showModal, setShowModal] = useState(false);
+  const [selDate, setSelDate] = useState("");
+  const [form, setForm] = useState({ text: "", group: "מתחילות" });
+
+  const hebrewMonths = ["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
+  const days = ["א","ב","ג","ד","ה","ו","ש"];
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const prevMonthDays = new Date(year, month, 0).getDate();
+
+  const cells = [];
+  for (let i = firstDay - 1; i >= 0; i--) cells.push({ day: prevMonthDays - i, other: true });
+  for (let i = 1; i <= daysInMonth; i++) cells.push({ day: i, other: false });
+  while (cells.length % 7 !== 0) cells.push({ day: cells.length - daysInMonth - firstDay + 1, other: true });
+
+  const dateStr = (d) => `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+
+  const clickDay = (d, other) => {
+    if (other) return;
+    setSelDate(dateStr(d));
+    setForm({ text: "", group: "מתחילות" });
+    setShowModal(true);
+  };
+
+  const save = () => {
+    if (!form.text) return;
+    setEvents(prev => [...prev, { date: selDate, ...form }]);
+    setShowModal(false);
+  };
+
+  const monthEvents = events.filter(e => e.date.startsWith(`${year}-${String(month+1).padStart(2,'0')}`));
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-title">📅 לוח שנה</div>
+        <div className="page-subtitle">לוח לועזי | לחצי על יום להוספת אירוע</div>
+      </div>
+      <div className="card">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+          <button className="btn btn-ghost" onClick={() => { if (month === 0) { setMonth(11); setYear(y => y-1); } else setMonth(m => m-1); }}>→</button>
+          <div style={{ fontWeight: 700, fontSize: 18 }}>{hebrewMonths[month]} {year}</div>
+          <button className="btn btn-ghost" onClick={() => { if (month === 11) { setMonth(0); setYear(y => y+1); } else setMonth(m => m+1); }}>←</button>
+        </div>
+        <div className="cal-grid">
+          {days.map(d => <div key={d} className="cal-day-header">{d}</div>)}
+          {cells.map((c, i) => {
+            const ds = !c.other ? dateStr(c.day) : "";
+            const hasEv = ds && events.some(e => e.date === ds);
+            return (
+              <div key={i} className={`cal-day ${!c.other && ds === todayStr ? "today" : ""} ${c.other ? "other-month" : ""} ${hasEv ? "has-event" : ""}`}
+                onClick={() => clickDay(c.day, c.other)}>
+                {c.day}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {monthEvents.length > 0 && (
+        <div className="card">
+          <div className="card-title">📌 אירועי {hebrewMonths[month]}</div>
+          {monthEvents.map((e, i) => (
+            <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: `1px solid ${COLORS.border}` }}>
+              <div>
+                <span style={{ fontWeight: 600 }}>{e.text}</span>
+                <span className={`badge ${e.group === "מתקדמות" ? "badge-gold" : "badge-blue"}`} style={{ marginRight: 8 }}>{e.group}</span>
+              </div>
+              <div style={{ fontSize: 13, color: COLORS.textMuted }}>{e.date}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showModal && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowModal(false)}>
+          <div className="modal">
+            <div className="modal-title">📌 הוסף אירוע — {selDate}</div>
+            <div className="form-group" style={{ marginBottom: 14 }}><label>שם האירוע</label><input value={form.text} onChange={e => setForm(f => ({ ...f, text: e.target.value }))} /></div>
+            <div className="form-group"><label>קבוצה</label>
+              <select value={form.group} onChange={e => setForm(f => ({ ...f, group: e.target.value }))}>
+                <option>מתחילות</option><option>מתקדמות</option><option>כולן</option>
+              </select>
+            </div>
+            <div className="modal-actions">
+              <button className="btn btn-ghost" onClick={() => setShowModal(false)}>ביטול</button>
+              <button className="btn btn-primary" onClick={save}>שמור</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── DASHBOARD ────────────────────────────────────────────────────────────────
+
+function Dashboard({ students, lessons, payments, expenses }) {
+  const totalIncome = payments.filter(p => p.paid).reduce((s, p) => s + p.amount, 0);
+  const totalExpenses = expenses.reduce((s, e) => s + Number(e.amount), 0);
+  const profit = totalIncome - totalExpenses;
+
+  return (
+    <div>
+      <div className="page-header">
+        <div className="page-title">🏠 לוח בקרה</div>
+        <div className="page-subtitle">ברוכה הבאה! הנה סיכום מהיר של החוג</div>
+      </div>
+      <div className="stats-grid">
+        <div className="stat-card purple"><div className="stat-icon">👧</div><div className="stat-value">{students.length}</div><div className="stat-label">תלמידות</div></div>
+        <div className="stat-card green"><div className="stat-icon">💰</div><div className="stat-value">₪{totalIncome.toLocaleString()}</div><div className="stat-label">הכנסות</div></div>
+        <div className="stat-card red"><div className="stat-icon">📉</div><div className="stat-value">₪{totalExpenses.toLocaleString()}</div><div className="stat-label">הוצאות</div></div>
+        <div className="stat-card gold"><div className="stat-icon">📊</div><div className="stat-value" style={{ fontSize: profit >= 0 ? undefined : 22, color: profit >= 0 ? COLORS.gold : COLORS.red }}>₪{Math.abs(profit).toLocaleString()}</div><div className="stat-label">{profit >= 0 ? "רווח" : "גירעון"}</div></div>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+        <div className="card">
+          <div className="card-title">⏳ ממתינות לתשלום</div>
+          {payments.filter(p => !p.paid).map(p => {
+            const s = students.find(x => x.id === p.studentId);
+            return s ? (
+              <div key={p.id} style={{ display: "flex", justifyContent: "space-between", padding: "9px 0", borderBottom: `1px solid ${COLORS.border}`, fontSize: 14 }}>
+                <span>{s.name}</span>
+                <span style={{ color: COLORS.red, fontWeight: 600 }}>₪{p.amount}</span>
+              </div>
+            ) : null;
+          })}
+          {payments.filter(p => !p.paid).length === 0 && <div style={{ color: COLORS.green, fontSize: 14 }}>✅ כולן שילמו!</div>}
+        </div>
+
+        <div className="card">
+          <div className="card-title">📚 שיעורים אחרונים</div>
+          {[...lessons].sort((a,b) => b.date.localeCompare(a.date)).slice(0, 4).map(l => (
+            <div key={l.id} style={{ padding: "9px 0", borderBottom: `1px solid ${COLORS.border}`, fontSize: 14 }}>
+              <div style={{ fontWeight: 600 }}>{l.topic}</div>
+              <div style={{ color: COLORS.textMuted, fontSize: 12 }}>{l.date} · {l.group}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── APP ──────────────────────────────────────────────────────────────────────
+
+const NAV = [
+  { id: "home", icon: "🏠", label: "לוח בקרה" },
+  { id: "students", icon: "👧", label: "תלמידות" },
+  { id: "presence", icon: "✅", label: "נוכחות" },
+  { id: "lessons", icon: "📚", label: "שיעורים" },
+  { id: "bot", icon: "🤖", label: "סוכן AI" },
+  { id: "payments", icon: "💰", label: "תשלומים" },
+  { id: "expenses", icon: "📉", label: "הוצאות" },
+  { id: "equipment", icon: "🏋️", label: "ציוד" },
+  { id: "calendar", icon: "📅", label: "לוח שנה" },
+];
+
+function App() {
+  const [page, setPage] = useState("home");
+  const [students, setStudents] = useState(initStudents);
+  const [lessons, setLessons] = useState(initLessons);
+  const [expenses, setExpenses] = useState(initExpenses);
+  const [equipment, setEquipment] = useState(initEquipment);
+  const [payments, setPayments] = useState(initPayments);
+
+  const renderPage = () => {
+    switch (page) {
+      case "home": return <Dashboard students={students} lessons={lessons} payments={payments} expenses={expenses} />;
+      case "students": return <StudentsPage students={students} setStudents={setStudents} />;
+      case "presence": return <PresencePage students={students} />;
+      case "lessons": return <LessonsPage lessons={lessons} setLessons={setLessons} students={students} />;
+      case "bot": return <BotPage students={students} lessons={lessons} />;
+      case "payments": return <PaymentsPage payments={payments} setPayments={setPayments} students={students} />;
+      case "expenses": return <ExpensesPage expenses={expenses} setExpenses={setExpenses} />;
+      case "equipment": return <EquipmentPage equipment={equipment} setEquipment={setEquipment} />;
+      case "calendar": return <CalendarPage />;
+      default: return null;
+    }
+  };
+
+  return (
+    <>
+      <style>{STYLE}</style>
+      <div className="app-layout">
+        <nav className="sidebar">
+          <div className="sidebar-logo">
+            <div className="logo-icon">🤸</div>
+            <div className="logo-text">חוג התעמלות</div>
+            <div className="logo-sub">מערכת ניהול</div>
+          </div>
+          {NAV.map(n => (
+            <div key={n.id} className={`nav-item ${page === n.id ? "active" : ""}`} onClick={() => setPage(n.id)}>
+              <span className="nav-icon">{n.icon}</span>
+              <span>{n.label}</span>
+            </div>
+          ))}
+          <div style={{ flex: 1 }} />
+          <div style={{ padding: "16px 20px", borderTop: `1px solid ${COLORS.border}`, fontSize: 12, color: COLORS.textMuted }}>
+            👤 מדריכת חוג<br />
+            <span style={{ fontSize: 11 }}>+ עוזרת</span>
+          </div>
+        </nav>
+        <main className="main-content">
+          {renderPage()}
+        </main>
+      </div>
+    </>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(React.createElement(App));
+  </script>
+</body>
+</html>
